@@ -11,7 +11,7 @@
 
 ### 🌐 [Ver la demo en vivo → unificacion-pagos.vercel.app](https://unificacion-pagos.vercel.app)
 
-<sub>Demo / prueba de concepto pública: usar solo Excels con datos de prueba o anonimizados.</sub>
+<sub>Demo / prueba de concepto pública: las credenciales de la cuenta de demostración están en la pantalla de login, junto con un Excel de ejemplo con datos ficticios. No subir datos reales.</sub>
 
 [Reportar un bug](../../issues) · [Pedir una funcionalidad](../../issues)
 
@@ -179,6 +179,7 @@ Todo el sistema requiere iniciar sesión, con **verificación en dos pasos (MFA)
 | `php artisan user:reset-password {email}` | Cambia la contraseña y cierra las sesiones abiertas del usuario. |
 | `php artisan user:reset-2fa {email}` | Desvincula la app autenticadora (si perdió el celular y los códigos). En el próximo ingreso vuelve a escanear el QR. |
 | `php artisan user:delete {email}` | Da de baja al usuario y cierra sus sesiones. |
+| `php artisan user:demo` | Crea o actualiza la [cuenta de demostración](#cuenta-de-demostración) a partir de `DEMO_USER_EMAIL` y `DEMO_USER_PASSWORD`. |
 
 Con Docker, anteponer `docker compose exec app`. En producción (Vercel), correrlos desde tu máquina apuntando a la base externa, igual que las migraciones:
 
@@ -189,6 +190,26 @@ DB_CONNECTION=pgsql DB_URL="postgres://..." php artisan user:create
 > ℹ️ Los secretos del MFA se guardan **cifrados con `APP_KEY`**. Si esa clave cambia, todos los usuarios tienen que volver a configurar el MFA (`user:reset-2fa`).
 
 > ℹ️ El nombre que aparece en la app autenticadora es `APP_NAME` (por defecto, "Sistema de Copago").
+
+### Cuenta de demostración
+
+Para que cualquiera pueda probar el sistema sin pedir un usuario, se puede habilitar **una cuenta compartida**. Es opcional: sin las variables, la app se comporta igual que siempre (en la instancia real del hospital se dejan vacías).
+
+```bash
+# .env (o variables del proyecto en Vercel)
+DEMO_USER_EMAIL=demo@ejemplo.com
+DEMO_USER_PASSWORD=una-clave-publica
+
+php artisan user:demo   # crea el usuario (o lo actualiza si ya existe)
+```
+
+Con la demo habilitada:
+
+- **El login muestra el email y la contraseña**, con un botón para completarlos y un link al **Excel de ejemplo** (`/demo/excel-ejemplo`). El Excel tiene datos 100% ficticios y trae un caso de cada tipo: pares con confianza alta y media, ESTADO distinto, filas sin duplicado y grupos para revisión.
+- **La cuenta no usa MFA y no se le puede activar**: las rutas de configuración del MFA le devuelven 403 o redirigen al inicio. Así nadie puede dejar afuera a los demás visitantes. Desde la web tampoco se puede cambiar la contraseña.
+- **Se puede subir cualquier Excel**, pero se muestra un aviso fijo de que la cuenta es compartida: todos los visitantes ven (y pueden eliminar) los informes vigentes de la demo, así que **no hay que subir datos reales**. Los informes vencen igual que los de cualquier usuario.
+
+Para cambiar la clave, se modifica `DEMO_USER_PASSWORD` y se vuelve a correr `user:demo` (también cierra las sesiones abiertas). Para darla de baja: `php artisan user:delete <email>` y borrar las dos variables.
 
 ---
 
@@ -223,6 +244,8 @@ vercel env add DB_URL             # cadena de conexión completa de la base exte
                                   # (o DB_HOST, DB_PORT, DB_DATABASE, DB_USERNAME, DB_PASSWORD)
 vercel env add CRON_SECRET        # cadena aleatoria larga; Vercel la manda al cron de limpieza
 vercel env add PAYMENTS_REPORT_TTL_MINUTES   # opcional, por defecto 120
+vercel env add DEMO_USER_EMAIL    # opcional: cuenta de demostración compartida
+vercel env add DEMO_USER_PASSWORD # (ver "Cuenta de demostración")
 
 # Migraciones: se corren UNA vez desde tu máquina contra la base externa,
 # nunca al arrancar el contenedor
@@ -230,6 +253,9 @@ DB_CONNECTION=pgsql DB_URL="postgres://..." php artisan migrate --force
 
 # Crear los usuarios que van a ingresar (también contra la base externa)
 DB_CONNECTION=pgsql DB_URL="postgres://..." php artisan user:create
+
+# Opcional: crear la cuenta demo (con las mismas DEMO_USER_* que cargaste en Vercel)
+DB_CONNECTION=pgsql DB_URL="postgres://..." DEMO_USER_EMAIL=... DEMO_USER_PASSWORD=... php artisan user:demo
 
 # Desplegar
 vercel deploy          # preview

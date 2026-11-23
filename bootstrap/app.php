@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\BlockDemoAccountChanges;
 use App\Http\Middleware\EnsureTwoFactorIsConfigured;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -20,6 +21,12 @@ $app = Application::configure(basePath: dirname(__DIR__))
         // MFA obligatorio: sin app autenticadora confirmada no se entra.
         $middleware->alias([
             '2fa.configured' => EnsureTwoFactorIsConfigured::class,
+        ]);
+
+        // A la cuenta demo compartida no se le puede activar el MFA. Va en
+        // el grupo "web" para cubrir también las rutas que registra Fortify.
+        $middleware->web(append: [
+            BlockDemoAccountChanges::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

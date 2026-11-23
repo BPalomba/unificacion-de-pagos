@@ -9,6 +9,7 @@ use Symfony\Component\HttpFoundation\Response;
 /**
  * El MFA es obligatorio: un usuario logueado que todavía no confirmó su app
  * autenticadora no puede usar el sistema hasta configurarla.
+ * La única excepción es la cuenta de demostración compartida (config/demo.php).
  */
 class EnsureTwoFactorIsConfigured
 {
@@ -16,7 +17,7 @@ class EnsureTwoFactorIsConfigured
     {
         $user = $request->user();
 
-        if ($user && ! $user->hasEnabledTwoFactorAuthentication()) {
+        if ($user && ! $user->isDemo() && ! $user->hasEnabledTwoFactorAuthentication()) {
             abort_if($request->expectsJson(), 403, 'Tenés que configurar la autenticación en dos pasos.');
 
             return redirect()->route('two-factor.setup');

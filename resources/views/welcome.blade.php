@@ -119,6 +119,13 @@
                         <p class="text-muted small mb-0">
                             Al procesarlo vas directo al informe, donde podés revisarlo y descargar el Excel unificado.
                         </p>
+                        @if (Auth::user()->isDemo())
+                            <div class="alert alert-warning small mt-3 mb-0" role="alert">
+                                Cuenta compartida: no subas datos reales de pacientes. Podés probar con el
+                                <a href="{{ route('demo.excel-ejemplo') }}" class="alert-link">Excel de ejemplo</a>
+                                (datos ficticios).
+                            </div>
+                        @endif
                     </div>
                     <div class="modal-footer">
                         <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
