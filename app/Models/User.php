@@ -34,6 +34,22 @@ class User extends Authenticatable
     }
 
     /**
+     * Si la cuenta de demostración está configurada (ver config/demo.php).
+     */
+    public static function demoEnabled(): bool
+    {
+        return config('demo.email') !== '' && config('demo.password') !== '';
+    }
+
+    /**
+     * Si este usuario es la cuenta de demostración compartida.
+     */
+    public function isDemo(): bool
+    {
+        return static::demoEnabled() && mb_strtolower($this->email) === config('demo.email');
+    }
+
+    /**
      * Informes (Excel procesados) que subió el usuario.
      */
     public function paymentReports(): HasMany

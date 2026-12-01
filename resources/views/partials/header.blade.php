@@ -31,6 +31,21 @@
     </div>
 </header>
 
+{{-- Cuenta demo compartida: aviso fijo para que nadie suba datos reales --}}
+@if (Auth::user()?->isDemo())
+    <div class="alert alert-warning mt-3 demo-banner" role="alert">
+        <span>
+            <i class="bi bi-exclamation-triangle-fill"></i>
+            <strong>Cuenta de demostración compartida con otros visitantes:</strong>
+            cualquiera puede ver y eliminar los informes que subas mientras estén vigentes.
+            No subas datos reales de pacientes.
+        </span>
+        <a href="{{ route('demo.excel-ejemplo') }}" class="alert-link">
+            <i class="bi bi-file-earmark-excel"></i> Descargar Excel de ejemplo
+        </a>
+    </div>
+@endif
+
 {{-- Mensajes de una sola vez (después de eliminar, de un informe vencido, etc.) --}}
 @if (session('status'))
     <div class="alert alert-success mt-3" role="alert">{{ session('status') }}</div>

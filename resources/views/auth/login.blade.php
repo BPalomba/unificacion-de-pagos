@@ -44,6 +44,41 @@
                 </button>
             </form>
 
+            @if (\App\Models\User::demoEnabled())
+                <section class="auth-demo" aria-labelledby="auth-demo-title">
+                    <p class="auth-demo-title" id="auth-demo-title">
+                        <i class="bi bi-person-badge"></i> ¿Querés probar el sistema?
+                    </p>
+                    <p class="auth-demo-text">Usá la cuenta de demostración (no pide verificación en dos pasos):</p>
+                    <dl class="auth-demo-credentials">
+                        <dt>Email</dt>
+                        <dd><code>{{ config('demo.email') }}</code></dd>
+                        <dt>Contraseña</dt>
+                        <dd><code>{{ config('demo.password') }}</code></dd>
+                    </dl>
+                    <div class="d-flex flex-wrap gap-2">
+                        <button type="button" class="btn btn-outline-primary btn-sm" id="auth-demo-fill"
+                            data-email="{{ config('demo.email') }}" data-password="{{ config('demo.password') }}">
+                            <i class="bi bi-input-cursor-text"></i> Completar
+                        </button>
+                        <a href="{{ route('demo.excel-ejemplo') }}" class="btn btn-outline-secondary btn-sm">
+                            <i class="bi bi-file-earmark-excel"></i> Excel de ejemplo
+                        </a>
+                    </div>
+                    <p class="auth-demo-note">
+                        La cuenta es compartida: no subas datos reales de pacientes.
+                    </p>
+                </section>
+
+                <script>
+                    document.getElementById('auth-demo-fill').addEventListener('click', function () {
+                        document.getElementById('email').value = this.dataset.email;
+                        document.getElementById('password').value = this.dataset.password;
+                        document.querySelector('.auth-submit').focus();
+                    });
+                </script>
+            @endif
+
             <p class="auth-help">
                 ¿Olvidaste tu contraseña o perdiste el acceso? Pedile a un administrador del sistema que la restablezca.
             </p>

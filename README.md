@@ -9,9 +9,9 @@
 [![Docker](https://img.shields.io/badge/Docker-ready-2496ED?logo=docker&logoColor=white)](https://www.docker.com/)
 [![License](https://img.shields.io/badge/license-privado-lightgrey)](#-licencia)
 
-### 🌐 [Ver la demo en vivo → unificacion-pagos.vercel.app](https://unificacion-pagos.vercel.app)
+### 🌐 [Probar la demo → unificacion-pagos.vercel.app](https://unificacion-pagos.vercel.app/)
 
-<sub>Demo / prueba de concepto pública: usar solo Excels con datos de prueba o anonimizados.</sub>
+<sub>Cualquiera puede entrar con la cuenta de demostración: las credenciales y un Excel de ejemplo con datos ficticios están en la pantalla de login. Ver <a href="#-probar-la-demo">Probar la demo</a>.</sub>
 
 [Reportar un bug](../../issues) · [Pedir una funcionalidad](../../issues)
 
@@ -22,6 +22,7 @@
 ## 📋 Índice
 
 - [Para qué sirve](#-para-qué-sirve)
+- [Probar la demo](#-probar-la-demo)
 - [Capturas de pantalla](#-capturas-de-pantalla)
 - [Características](#-características)
 - [Cómo funciona](#-cómo-funciona)
@@ -44,10 +45,21 @@ En el sistema de facturación del hospital, cuando un paciente paga una prestaci
 
 Este proyecto detecta esos pares duplicados, los **unifica en un solo registro consolidado** (sin perder ninguno de los comprobantes originales), y permite exportar el resultado a un Excel limpio, listo para conciliar.
 
-Carga de datos:
-- 📊 **Excel** (uso principal — `.xlsx` únicamente)
+Los datos se cargan subiendo el **Excel `.xlsx`** que exporta el sistema del hospital. Los archivos `.csv` no están soportados.
 
-> ⚠️ **Importante:** solo se aceptan archivos `.xlsx`. Archivos `.xls` (formato antiguo) o `.csv` no están soportados por ahora.
+---
+
+## 🧪 Probar la demo
+
+La instancia pública en **https://unificacion-pagos.vercel.app/** tiene habilitada una cuenta de demostración compartida, para probar el sistema sin pedir un usuario:
+
+1. Entrá a https://unificacion-pagos.vercel.app/. En la pantalla de login están el email y la contraseña de la demo; el botón **Completar** los carga en el formulario. Esta cuenta no pide verificación en dos pasos.
+2. Descargá el **Excel de ejemplo** (link en el login o en el aviso amarillo una vez adentro). Tiene datos 100% ficticios y un caso de cada tipo: pares con confianza alta y media, pares con ESTADO distinto, filas sin duplicado y grupos que quedan para revisión manual.
+3. En la pantalla principal, tocá **Nuevo informe** y subí ese Excel (o uno propio con el mismo formato).
+4. Se abre la página del informe: resumen de filas leídas, unificadas, sin duplicado y grupos a revisar, la tabla con filtros por médico, paciente, obra social y período, y el botón **Descargar Excel** con el resultado unificado.
+5. Desde la pantalla principal se vuelve a cualquier informe vigente. También se puede eliminar un informe en el momento con **Eliminar informe**.
+
+> ⚠️ **La cuenta es compartida:** todos los visitantes ven (y pueden eliminar) los informes vigentes de la demo. **No subas datos reales de pacientes.** Los informes se borran solos a las 2 horas.
 
 ---
 
@@ -88,7 +100,9 @@ Carga de datos:
 - ✅ Descarga a Excel del resultado ya unificado, todas las veces que haga falta mientras el informe esté vigente
 - ✅ Comando Artisan para correrlo desde consola / automatizarlo
 - ✅ Login con **verificación en dos pasos obligatoria** (Google / Microsoft Authenticator)
+- ✅ **Cuenta de demostración** opcional, con Excel de ejemplo, para que cualquiera pueda probar el sistema
 - ✅ Dockerizado, con SQLite listo para desarrollo sin configuración extra
+- ✅ Desplegado en **Vercel** como contenedor, con limpieza diaria por Vercel Cron
 
 ---
 
@@ -109,10 +123,12 @@ La limpieza corre cada vez que alguien usa la app, con `php artisan informes:pur
 | Capa | Tecnología |
 |---|---|
 | Backend | PHP 8.3 + Laravel 11 |
+| Autenticación y MFA (TOTP) | Laravel Fortify |
 | Lectura/escritura de Excel | Maatwebsite/Laravel-Excel (PhpSpreadsheet) |
-| Base de datos | SQLite (desarrollo) |
+| Base de datos | SQLite (desarrollo) · PostgreSQL o MySQL externa (producción) |
 | Front-end | Blade + Bootstrap 5 |
-| Contenedores | Docker + Docker Compose |
+| Contenedores | Docker + Docker Compose (desarrollo) · FrankenPHP (producción) |
+| Hosting | Vercel (contenedor + Vercel Cron) |
 
 ---
 
@@ -179,6 +195,7 @@ Todo el sistema requiere iniciar sesión, con **verificación en dos pasos (MFA)
 | `php artisan user:reset-password {email}` | Cambia la contraseña y cierra las sesiones abiertas del usuario. |
 | `php artisan user:reset-2fa {email}` | Desvincula la app autenticadora (si perdió el celular y los códigos). En el próximo ingreso vuelve a escanear el QR. |
 | `php artisan user:delete {email}` | Da de baja al usuario y cierra sus sesiones. |
+| `php artisan user:demo` | Crea o actualiza la [cuenta de demostración](#cuenta-de-demostración) a partir de `DEMO_USER_EMAIL` y `DEMO_USER_PASSWORD`. |
 
 Con Docker, anteponer `docker compose exec app`. En producción (Vercel), correrlos desde tu máquina apuntando a la base externa, igual que las migraciones:
 
@@ -190,17 +207,37 @@ DB_CONNECTION=pgsql DB_URL="postgres://..." php artisan user:create
 
 > ℹ️ El nombre que aparece en la app autenticadora es `APP_NAME` (por defecto, "Sistema de Copago").
 
+### Cuenta de demostración
+
+Para que cualquiera pueda probar el sistema sin pedir un usuario, se puede habilitar **una cuenta compartida**. Es la que usa la [demo pública](https://unificacion-pagos.vercel.app/). Es opcional: sin las dos variables no existe la cuenta demo y el login no muestra credenciales (en la instancia real del hospital se dejan vacías).
+
+```bash
+# .env (o variables del proyecto en Vercel)
+DEMO_USER_EMAIL=demo@ejemplo.com
+DEMO_USER_PASSWORD=una-clave-publica
+
+php artisan user:demo   # crea el usuario (o lo actualiza si ya existe)
+```
+
+Con la demo habilitada:
+
+- **El login muestra el email y la contraseña**, con un botón para completarlos y un link al **Excel de ejemplo** (`/demo/excel-ejemplo`). El Excel tiene datos 100% ficticios y trae un caso de cada tipo: pares con confianza alta y media, ESTADO distinto, filas sin duplicado y grupos para revisión.
+- **La cuenta no usa MFA y no se le puede activar**: las rutas de configuración del MFA le devuelven 403 o redirigen al inicio. Así nadie puede dejar afuera a los demás visitantes. Desde la web tampoco se puede cambiar la contraseña.
+- **Se puede subir cualquier Excel**, pero se muestra un aviso fijo de que la cuenta es compartida: todos los visitantes ven (y pueden eliminar) los informes vigentes de la demo, así que **no hay que subir datos reales**. Los informes vencen igual que los de cualquier usuario.
+
+Para cambiar la clave, se modifica `DEMO_USER_PASSWORD` y se vuelve a correr `user:demo` (también cierra las sesiones abiertas). Para darla de baja: `php artisan user:delete <email>` y borrar las dos variables.
+
 ---
 
 ## ☁️ Despliegue en Vercel
 
-**Producción:** https://unificacion-pagos.vercel.app
+**Producción:** https://unificacion-pagos.vercel.app/
 
 La app se despliega como contenedor en Vercel con FrankenPHP, siguiendo [la guía oficial](https://vercel.com/kb/guide/laravel-php-with-docker). Los archivos que usa son:
 
 | Archivo | Para qué |
 |---|---|
-| `Dockerfile.vercel` | Imagen de producción (FrankenPHP + PHP 8.3). El `Dockerfile` normal sigue siendo el de desarrollo. |
+| `Dockerfile.vercel` | Imagen de producción (FrankenPHP + PHP 8.3). El `Dockerfile` es el de desarrollo (Docker Compose). |
 | `Caddyfile` | Sirve solo `public/` y escucha en el puerto `PORT` que pasa Vercel. |
 | `vercel.json` | Declara el servicio contenedor y manda todas las rutas a él. |
 | `.dockerignore` | Deja afuera `.env`, `vendor`, la base SQLite local, etc. |
@@ -223,6 +260,8 @@ vercel env add DB_URL             # cadena de conexión completa de la base exte
                                   # (o DB_HOST, DB_PORT, DB_DATABASE, DB_USERNAME, DB_PASSWORD)
 vercel env add CRON_SECRET        # cadena aleatoria larga; Vercel la manda al cron de limpieza
 vercel env add PAYMENTS_REPORT_TTL_MINUTES   # opcional, por defecto 120
+vercel env add DEMO_USER_EMAIL    # opcional: cuenta de demostración compartida
+vercel env add DEMO_USER_PASSWORD # (ver "Cuenta de demostración")
 
 # Migraciones: se corren UNA vez desde tu máquina contra la base externa,
 # nunca al arrancar el contenedor
@@ -231,12 +270,15 @@ DB_CONNECTION=pgsql DB_URL="postgres://..." php artisan migrate --force
 # Crear los usuarios que van a ingresar (también contra la base externa)
 DB_CONNECTION=pgsql DB_URL="postgres://..." php artisan user:create
 
+# Opcional: crear la cuenta demo (con las mismas DEMO_USER_* que cargaste en Vercel)
+DB_CONNECTION=pgsql DB_URL="postgres://..." DEMO_USER_EMAIL=... DEMO_USER_PASSWORD=... php artisan user:demo
+
 # Desplegar
 vercel deploy          # preview
 vercel deploy --prod   # producción
 ```
 
-Las sesiones se guardan en la base (`SESSION_DRIVER=database`) porque el resumen de la carga se muestra después de un redirect. La cache también va a la base (`CACHE_STORE=database`): con `array` el límite de intentos de login y la protección contra reusar un código MFA no funcionarían, porque se reiniciarían en cada request. Los logs salen por `stderr` y se ven en *Runtime Logs* de Vercel.
+Las sesiones se guardan en la base (`SESSION_DRIVER=database`) porque el disco del contenedor no persiste y puede haber varias instancias atendiendo requests. La cache también va a la base (`CACHE_STORE=database`): con `array` el límite de intentos de login y la protección contra reusar un código MFA no funcionarían, porque se reiniciarían en cada request. Los logs salen por `stderr` y se ven en *Runtime Logs* de Vercel.
 
 ### Limitaciones a tener en cuenta
 
@@ -258,6 +300,9 @@ docker compose exec app php artisan pagos:unificar --source=excel --file=/var/ww
 
 # Borrar ya los informes vencidos (y todo pago sin informe vigente)
 docker compose exec app php artisan informes:purgar
+
+# Correr los tests
+docker compose exec app php artisan test
 
 # Desde el endpoint del hospital en vez de Excel
 docker compose exec app php artisan pagos:unificar --source=endpoint --dry-run
@@ -281,19 +326,27 @@ docker compose up -d --build
 
 ```
 app/
-├── Console/Commands/          # Comando Artisan pagos:unificar
-├── Exports/                   # Exportación a Excel del resultado unificado
-├── Http/Controllers/          # Controllers del panel web
+├── Console/Commands/          # pagos:unificar, informes:purgar, user:* (usuarios y cuenta demo)
+├── Exports/                   # Excel del resultado unificado y Excel de ejemplo de la demo
+├── Http/
+│   ├── Controllers/           # Informes, MFA y Excel de ejemplo
+│   └── Middleware/            # MFA obligatorio y bloqueos de la cuenta demo
 ├── Imports/                   # Lectura del Excel de entrada
-├── Models/                    # Payment, UnifiedPayment, PaymentReviewGroup
+├── Models/                    # User, PaymentReport, Payment, UnifiedPayment, PaymentReviewGroup
 └── Services/Payments/
     ├── DataSources/           # Fuentes de datos: Excel / Endpoint
     ├── PaymentNormalizer.php       # Parseo de fechas, montos, clave de negocio
     ├── PaymentDeduplicationService.php  # Lógica central de detección/unificación
+    ├── PaymentReportService.php    # Crear, eliminar y purgar informes temporales
     └── UnifiedPaymentsQuery.php    # Consulta compartida (tabla web + export)
-database/migrations/           # payments, unified_payments, payment_review_groups
-resources/views/               # Panel web (Blade + Bootstrap)
-docker/                        # Dockerfile, entrypoint.sh
+config/payments.php            # Clave de negocio, prioridad de ESTADO, duración de informes
+config/demo.php                # Cuenta de demostración
+database/migrations/           # users, payment_reports, payments, unified_payments, payment_review_groups
+resources/views/               # Login/MFA, pantalla principal e informe (Blade + Bootstrap)
+tests/Feature/                 # Login, MFA, informes, cuenta demo, comandos de usuarios
+Dockerfile, docker/            # Imagen de desarrollo y su entrypoint.sh
+Dockerfile.vercel, Caddyfile   # Imagen de producción para Vercel
+vercel.json                    # Servicio contenedor y cron de limpieza
 ```
 
 ---
@@ -329,7 +382,7 @@ Revisá que ambas filas (cobertura y Bono a Persona) tengan **exactamente** los 
 ## 🗺 Roadmap
 
 - [ ] Confirmar con el equipo de facturación la prioridad de `ESTADO` cuando cobertura y bono difieren
-- [ ] Soporte para `.xls` / `.csv`
+- [ ] Soporte para `.csv`
 - [ ] Exportar respetando los filtros activos en el panel web
 - [ ] Mover la persistencia a un Job en cola para archivos muy grandes
 
