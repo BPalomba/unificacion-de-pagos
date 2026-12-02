@@ -5,7 +5,7 @@
 **Sistema de conciliación de copagos para facturación hospitalaria**
 
 [![PHP](https://img.shields.io/badge/PHP-8.3-777BB4?logo=php&logoColor=white)](https://www.php.net/)
-[![Laravel](https://img.shields.io/badge/Laravel-11-FF2D20?logo=laravel&logoColor=white)](https://laravel.com/)
+[![Laravel](https://img.shields.io/badge/Laravel-12-FF2D20?logo=laravel&logoColor=white)](https://laravel.com/)
 [![Docker](https://img.shields.io/badge/Docker-ready-2496ED?logo=docker&logoColor=white)](https://www.docker.com/)
 [![License](https://img.shields.io/badge/license-privado-lightgrey)](#-licencia)
 
@@ -31,6 +31,7 @@
 - [Acceso y MFA](#-acceso-y-mfa)
 - [Despliegue en Vercel](#️-despliegue-en-vercel)
 - [Comandos útiles](#-comandos-útiles)
+- [Modelo de datos](#-modelo-de-datos)
 - [Estructura del proyecto](#-estructura-del-proyecto)
 - [Solución de problemas](#-solución-de-problemas)
 - [Roadmap](#-roadmap)
@@ -45,7 +46,7 @@ En el sistema de facturación del hospital, cuando un paciente paga una prestaci
 
 Este proyecto detecta esos pares duplicados, los **unifica en un solo registro consolidado** (sin perder ninguno de los comprobantes originales), y permite exportar el resultado a un Excel limpio, listo para conciliar.
 
-Los datos se cargan subiendo el **Excel `.xlsx`** que exporta el sistema del hospital. Los archivos `.csv` no están soportados.
+Los datos se cargan subiendo el **Excel (`.xlsx`, también se acepta `.xls`)** que exporta el sistema del hospital. Los archivos `.csv` no están soportados.
 
 ---
 
@@ -64,13 +65,6 @@ La instancia pública en **https://unificacion-pagos.vercel.app/** tiene habilit
 ---
 
 ## 📸 Capturas de pantalla
-
-<!--
-  Reemplazar estas rutas por las imágenes reales. Sugerencia: crear una
-  carpeta docs/screenshots/ en el repo y subir ahí los .png, o arrastrar
-  las imágenes directo a un Issue/PR de GitHub para obtener una URL
-  pública y pegarla acá.
--->
 
 <div align="center">
 
@@ -108,13 +102,19 @@ La instancia pública en **https://unificacion-pagos.vercel.app/** tiene habilit
 
 ## ⚙️ Cómo funciona
 
-1. **Normaliza** cada fila del Excel (montos, fechas, horas) y calcula una *clave de negocio* que identifica que dos filas son del mismo turno/prestación (mismo paciente, fecha, hora, prestación...).
+1. **Normaliza** cada fila del Excel (montos, fechas, horas) y calcula una *clave de negocio* que identifica que dos filas son del mismo turno/prestación (mismo paciente, fecha, hora, prestación y otros campos: la clave se arma con 12 en total).
 2. **Agrupa** las filas por esa clave. Si un grupo tiene una fila de cobertura y una de "Bono a Persona", las **unifica**, sumando los montos.
 3. Lo que no se puede unificar solo (por ejemplo, grupos con 3 o más filas) queda separado para **revisión manual**, sin tocarse.
 4. El resultado se guarda como un **informe temporal** del usuario que subió el Excel. Al subirlo se abre la página del informe, con la vista previa y el botón para **descargar el Excel** unificado. Desde la pantalla principal se accede a los informes vigentes.
 5. Pasado `PAYMENTS_REPORT_TTL_MINUTES` (120 por defecto), el informe deja de verse y se **borra de la base** junto con sus pagos. Son datos de pacientes: no se conservan. El Excel original tampoco se guarda.
 
-La limpieza corre cada vez que alguien usa la app, con `php artisan informes:purgar`, y con un Vercel Cron diario (`/cron/purgar-informes`). Borra los informes vencidos y **todo pago que no pertenezca a un informe vigente**.
+<p align="center">
+  <img src="docs/flujo-unificacion.png" alt="Diagrama de flujo de la unificación de pagos duplicados" width="680">
+</p>
+
+Cada par unificado queda con confianza **alta** (los `NUMERO` de las dos filas tienen el mismo prefijo y se registraron con 5 segundos o menos de diferencia) o **media** (solo coincide la clave de negocio). Si las dos filas tienen `ESTADO` distinto, el registro unificado toma el de mayor prioridad según `estado_priority` en `config/payments.php` (regla pendiente de confirmar con facturación, ver el [Roadmap](#-roadmap)).
+
+La limpieza corre en cuatro momentos: al abrir la pantalla principal y al subir un Excel, a mano con `php artisan informes:purgar`, cada 15 minutos con el scheduler de Laravel (en servidores donde corre `php artisan schedule:work` o el cron de `schedule:run`; en Vercel no hay scheduler) y con un Vercel Cron diario (`/cron/purgar-informes`). Borra los informes vencidos y **todo pago que no pertenezca a un informe vigente**.
 
 ---
 
@@ -122,7 +122,7 @@ La limpieza corre cada vez que alguien usa la app, con `php artisan informes:pur
 
 | Capa | Tecnología |
 |---|---|
-| Backend | PHP 8.3 + Laravel 11 |
+| Backend | PHP 8.3 + Laravel 12 |
 | Autenticación y MFA (TOTP) | Laravel Fortify |
 | Lectura/escritura de Excel | Maatwebsite/Laravel-Excel (PhpSpreadsheet) |
 | Base de datos | SQLite (desarrollo) · PostgreSQL o MySQL externa (producción) |
@@ -162,6 +162,7 @@ cd unificacion-de-pagos
 composer install
 cp .env.example .env
 php artisan key:generate
+touch database/database.sqlite   # la base SQLite de desarrollo
 php artisan migrate
 php artisan serve
 ```
@@ -174,6 +175,18 @@ Después de instalar, creá tu usuario para poder entrar (ver [Acceso y MFA](#-a
 docker compose exec app php artisan user:create   # con Docker
 php artisan user:create                           # sin Docker
 ```
+
+### Variables de configuración
+
+Además de las habituales de Laravel (`APP_KEY`, `DB_*`, etc.), el proyecto usa estas variables en el `.env`:
+
+| Variable | Para qué | Por defecto |
+|---|---|---|
+| `PAYMENTS_REPORT_TTL_MINUTES` | Minutos que dura cada informe antes de borrarse. | `120` |
+| `PAYMENTS_DISPLAY_TIMEZONE` | Zona horaria con la que se muestran las horas de subida y vencimiento (la app guarda todo en UTC). | `America/Argentina/Buenos_Aires` |
+| `CRON_SECRET` | Secreto que Vercel Cron manda como `Authorization: Bearer` a `/cron/purgar-informes`. Sin secreto, esa ruta responde 404. | vacío |
+| `DEMO_USER_EMAIL` / `DEMO_USER_PASSWORD` | Habilitan la [cuenta de demostración](#cuenta-de-demostración). | vacío |
+| `PAYMENTS_ENDPOINT_URL` / `PAYMENTS_ENDPOINT_TOKEN` | URL y token del endpoint del hospital. Solo se usan con `pagos:unificar --source=endpoint` (la URL también se puede pasar con `--url`). No vienen en `.env.example`. | sin definir |
 
 ---
 
@@ -305,6 +318,7 @@ docker compose exec app php artisan informes:purgar
 docker compose exec app php artisan test
 
 # Desde el endpoint del hospital en vez de Excel
+# (requiere PAYMENTS_ENDPOINT_URL en el .env, o pasar --url=...)
 docker compose exec app php artisan pagos:unificar --source=endpoint --dry-run
 
 # Entrar a una shell del contenedor
@@ -319,6 +333,18 @@ docker compose down
 # Reconstruir (después de cambiar el Dockerfile o composer.json)
 docker compose up -d --build
 ```
+
+---
+
+## 💾 Modelo de datos
+
+<p align="center">
+  <img src="docs/modelo-de-datos.png" alt="Modelo de datos: tablas y relaciones" width="900">
+</p>
+
+- `payment_reports` es el informe temporal de cada usuario. Las filas de `payments`, `unified_payments` y `payment_review_groups` se asocian a él por `import_batch_id` (relación lógica: no hay clave foránea en la base). Al vencer o eliminarse un informe se borran sus filas en las tres tablas.
+- Cada registro de `unified_payments` conserva las dos filas originales (`payment_cobertura_id` y `payment_bono_persona_id`), así que ningún comprobante se pierde.
+- El diagrama muestra solo las columnas principales; el detalle completo está en `database/migrations/`.
 
 ---
 
@@ -342,6 +368,7 @@ app/
 config/payments.php            # Clave de negocio, prioridad de ESTADO, duración de informes
 config/demo.php                # Cuenta de demostración
 database/migrations/           # users, payment_reports, payments, unified_payments, payment_review_groups
+docs/                          # Diagramas del README (PNG y SVG editable)
 resources/views/               # Login/MFA, pantalla principal e informe (Blade + Bootstrap)
 tests/Feature/                 # Login, MFA, informes, cuenta demo, comandos de usuarios
 Dockerfile, docker/            # Imagen de desarrollo y su entrypoint.sh
@@ -390,8 +417,6 @@ Revisá que ambas filas (cobertura y Bono a Persona) tengan **exactamente** los 
 
 ## 👥 Colaboradores
 
-<!-- Completar con los datos reales de cada colaborador -->
-
 | | Nombre | GitHub | LinkedIn |
 |---|---|---|---|
 | <img src="https://github.com/BPalomba.png" width="48" style="border-radius:50%"> | Bruno Palombarini | [@BPalomba](https://github.com/BPalomba) | [LinkedIn](https://www.linkedin.com/in/bruno-palombarini-b43850285/) |
@@ -404,5 +429,3 @@ Revisá que ambas filas (cobertura y Bono a Persona) tengan **exactamente** los 
 ## 📄 Licencia
 
 Proyecto desarrollado para uso interno del Hospital Universitario. <!-- Reemplazar por la licencia real si corresponde (MIT, propietaria, etc.) -->
-
-</div>
