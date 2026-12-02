@@ -70,12 +70,19 @@ La instancia pública en **https://unificacion-pagos.vercel.app/** tiene habilit
 
 <table>
 <tr>
+<td align="center"><b>Login</b></td>
 <td align="center"><b>Pantalla principal</b></td>
-<td align="center"><b>Carga de Excel</b></td>
+</tr>
+<td><img width="2880" height="2688" src="https://github.com/user-attachments/assets/03f74b45-c4e9-4334-8c8a-80e9ae7c74ff" /></td>
+<td><img width="2880" height="2688" src="https://github.com/user-attachments/assets/7b93143c-b807-4517-9822-1760b144f6f0" /> </td>
 </tr>
 <tr>
-<td><img src="https://github.com/user-attachments/assets/62c8e6eb-653f-487f-9d11-acc27606ba09" width="100%"></td>
-<td><img src="https://github.com/user-attachments/assets/2c4d99d8-50a4-499d-a695-fdc50f1dcb45" width="100%"></td>
+<td align="center"><b>Carga de Excel</b></td>
+<td align="center"><b>Vista de informe</b></td>
+</tr>
+<tr>
+<td><img width="2880" height="2688" src="https://github.com/user-attachments/assets/08e44f01-08bc-4c8e-b586-879052f60d88" /> </td>
+<td><img width="2880" height="4032" src="https://github.com/user-attachments/assets/e33a6332-24ed-4717-9f2a-2dd8bbb870cb" /> </td>
 </tr>
 </table>
 
