@@ -5,7 +5,7 @@
 @section('content')
     <div class="auth-page">
         <main class="auth-card">
-            <img src="{{ asset('img/hospital.png') }}" class="auth-logo" alt="Logo del hospital">
+            <img src="{{ asset('img/logo.png') }}" class="auth-logo" alt="Logo del hospital">
             <p class="auth-eyebrow">Hospital Universitario</p>
             <h1 class="auth-title">Sistema de Copago</h1>
             <p class="auth-subtitle">Ingresá con tu usuario para continuar.</p>
